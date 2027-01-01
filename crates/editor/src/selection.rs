@@ -156,7 +156,7 @@ pub fn column_of(buffer: &Buffer, index: usize) -> usize {
         .min(buffer.line_end(line) - buffer.line_start(line))
 }
 
-fn cursor_vertical(
+pub fn cursor_vertical(
     buffer: &Buffer,
     index: usize,
     forward: bool,
@@ -205,64 +205,4 @@ fn grapheme_after(line: &str, local_char: usize) -> usize {
         }
     }
     line.chars().count()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn horizontal_moves_follow_graphemes_and_line_breaks() {
-        let buffer = Buffer::new("a👨‍👩‍👧b\ncd");
-        assert_eq!(cursor_right(&buffer, 0), 1);
-        assert_eq!(cursor_right(&buffer, 1), 6);
-        assert_eq!(cursor_right(&buffer, 6), 7);
-        assert_eq!(cursor_right(&buffer, 7), 8);
-        assert_eq!(cursor_left(&buffer, 6), 1);
-        assert_eq!(cursor_left(&buffer, 8), 7);
-        assert_eq!(cursor_left(&buffer, 7), 6);
-    }
-
-    #[test]
-    fn vertical_moves_keep_desired_column() {
-        let buffer = Buffer::new("长长的一行\n短\n更长的一行内容");
-        let mut selection = Selection::at(3);
-        let column = selection.move_vertical(&buffer, true, false, None);
-        assert_eq!(column, 3);
-        assert_eq!(selection.cursor(), buffer.line_start(1) + 1);
-
-        let (target, column) = cursor_vertical(&buffer, buffer.line_start(1) + 1, true, column);
-        assert_eq!(column, 3);
-        assert_eq!(target, buffer.line_start(2) + 3);
-    }
-
-    #[test]
-    fn shift_selection_keeps_anchor() {
-        let buffer = Buffer::new("hello");
-        let mut selection = Selection::at(2);
-        selection.move_horizontal(&buffer, true, true);
-        assert_eq!(selection.anchor(), 2);
-        assert_eq!(selection.head(), 3);
-        assert_eq!(selection.range(), 2..3);
-    }
-
-    #[test]
-    fn collapse_moves_to_edge_of_selection() {
-        let buffer = Buffer::new("hello");
-        let mut selection = Selection::new(1, 4);
-        selection.move_horizontal(&buffer, true, false);
-        assert_eq!(selection.cursor(), 4);
-        selection.collapse_to(3);
-        assert!(selection.is_empty());
-    }
-
-    #[test]
-    fn line_start_and_end_ignore_line_break() {
-        let buffer = Buffer::new("第一行\r\n第二行");
-        let mut selection = Selection::at(3);
-        selection.move_to_line_end(&buffer, false);
-        assert_eq!(selection.cursor(), 3);
-        selection.move_to_line_start(&buffer, false);
-        assert_eq!(selection.cursor(), 0);
-    }
 }

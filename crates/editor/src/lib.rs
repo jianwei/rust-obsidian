@@ -1,13 +1,17 @@
 mod buffer;
+mod commands;
+mod find;
 mod markdown_sync;
 pub mod preview;
 mod selection;
 
 use markdown::Document;
 
-pub use buffer::{AppliedEdit, Buffer, EditError};
+pub use buffer::{AppliedEdit, Buffer, EditError, MAX_HISTORY};
+pub use commands::{EditConfig, transform_heading};
+pub use find::{FindError, FindOptions, find_matches};
 pub use markdown_sync::MarkdownSync;
-pub use selection::Selection;
+pub use selection::{Selection, column_of, cursor_left, cursor_right, cursor_vertical};
 
 /// 同一份文本的三种视图。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -25,6 +29,7 @@ pub struct Editor {
     selection: Selection,
     mode: ViewMode,
     desired_column: Option<usize>,
+    config: EditConfig,
 }
 
 impl Editor {
@@ -37,6 +42,7 @@ impl Editor {
             selection: Selection::at(0),
             mode: ViewMode::Source,
             desired_column: None,
+            config: EditConfig::default(),
         }
     }
 
@@ -168,6 +174,11 @@ impl Editor {
 
     pub fn insert_newline(&mut self) -> Option<AppliedEdit> {
         self.end_typing_group();
+        if self.config.smart_lists
+            && let Some(edit) = self.smart_list_newline()
+        {
+            return Some(edit);
+        }
         self.insert_text("\n")
     }
 

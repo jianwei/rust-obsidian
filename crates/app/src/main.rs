@@ -1,32 +1,23 @@
-mod app_state;
-mod editor_surface;
-mod markdown_view;
-mod search_box;
-mod theme;
-mod workspace;
-
 use std::path::PathBuf;
 
-use gpui::{
-    App, AppContext, Bounds, KeyBinding, Menu, MenuItem, PathPromptOptions, SharedString,
-    SystemMenuType, WindowBounds, WindowOptions, actions, prelude::*, px, size,
-};
+use gpui::{App, KeyBinding, Menu, MenuItem, SystemMenuType};
 use gpui_platform::application;
-use editor_surface::{
+use rust_obsidian::editor_surface::{
     EditorBackspace, EditorCopy, EditorCut, EditorDelete, EditorDown, EditorEnd, EditorEnter,
-    EditorHome, EditorLeft, EditorPaste, EditorRedo, EditorRight, EditorSelectAll,
-    EditorSelectDown, EditorSelectLeft, EditorSelectRight, EditorSelectUp, EditorUndo, EditorUp,
+    EditorHome, EditorIndent, EditorLeft, EditorOutdent, EditorPaste, EditorRedo, EditorRight,
+    EditorSelectAll, EditorSelectDown, EditorSelectLeft, EditorSelectRight, EditorSelectUp,
+    EditorToggleBold, EditorToggleHighlight, EditorToggleItalic, EditorToggleStrikethrough,
+    EditorUndo, EditorUp,
 };
-use search_box::{
+use rust_obsidian::search_box::{
     SearchBackspace, SearchCopy, SearchCut, SearchDelete, SearchEnter, SearchLeft, SearchPaste,
     SearchRight, SearchSelectAll, SearchSelectLeft, SearchSelectRight,
 };
+use rust_obsidian::{
+    AppState, OpenFile, OpenTarget, OpenVault, Quit, Save, ViewReading, ViewSource,
+    open_file_dialog, open_vault_dialog, open_workspace_window,
+};
 use settings::{AppDirs, GlobalSettings, load};
-use workspace::{OpenTarget, Workspace};
-
-pub use app_state::AppState;
-
-actions!(rust_obsidian, [OpenVault, OpenFile, Quit, Save, ViewSource, ViewReading]);
 
 #[cfg(target_os = "macos")]
 const KEY_OPEN_FILE: &str = "cmd-o";
@@ -76,6 +67,22 @@ const KEY_UNDO: &str = "ctrl-z";
 const KEY_REDO: &str = "cmd-shift-z";
 #[cfg(not(target_os = "macos"))]
 const KEY_REDO: &str = "ctrl-y";
+#[cfg(target_os = "macos")]
+const KEY_TOGGLE_BOLD: &str = "cmd-b";
+#[cfg(not(target_os = "macos"))]
+const KEY_TOGGLE_BOLD: &str = "ctrl-b";
+#[cfg(target_os = "macos")]
+const KEY_TOGGLE_ITALIC: &str = "cmd-i";
+#[cfg(not(target_os = "macos"))]
+const KEY_TOGGLE_ITALIC: &str = "ctrl-i";
+#[cfg(target_os = "macos")]
+const KEY_TOGGLE_STRIKETHROUGH: &str = "cmd-shift-x";
+#[cfg(not(target_os = "macos"))]
+const KEY_TOGGLE_STRIKETHROUGH: &str = "ctrl-shift-x";
+#[cfg(target_os = "macos")]
+const KEY_TOGGLE_HIGHLIGHT: &str = "cmd-shift-h";
+#[cfg(not(target_os = "macos"))]
+const KEY_TOGGLE_HIGHLIGHT: &str = "ctrl-shift-h";
 
 fn main() {
     let started = std::time::Instant::now();
@@ -146,6 +153,12 @@ fn editor_bindings() -> Vec<KeyBinding> {
         KeyBinding::new(KEY_PASTE, EditorPaste, context),
         KeyBinding::new(KEY_UNDO, EditorUndo, context),
         KeyBinding::new(KEY_REDO, EditorRedo, context),
+        KeyBinding::new(KEY_TOGGLE_BOLD, EditorToggleBold, context),
+        KeyBinding::new(KEY_TOGGLE_ITALIC, EditorToggleItalic, context),
+        KeyBinding::new(KEY_TOGGLE_STRIKETHROUGH, EditorToggleStrikethrough, context),
+        KeyBinding::new(KEY_TOGGLE_HIGHLIGHT, EditorToggleHighlight, context),
+        KeyBinding::new("tab", EditorIndent, context),
+        KeyBinding::new("shift-tab", EditorOutdent, context),
     ]
 }
 
@@ -207,62 +220,10 @@ fn open_file_action(_: &OpenFile, cx: &mut App) {
     open_file_dialog(cx);
 }
 
-pub fn open_vault_dialog(cx: &mut App) {
-    let receiver = cx.prompt_for_paths(PathPromptOptions {
-        files: false,
-        directories: true,
-        multiple: false,
-        prompt: Some(SharedString::from("打开知识库")),
-    });
-    cx.spawn(async move |cx| {
-        if let Ok(Ok(Some(paths))) = receiver.await {
-            cx.update(|cx| {
-                for path in paths {
-                    open_workspace_window(OpenTarget::Vault(path), cx);
-                }
-            });
-        }
-    })
-    .detach();
-}
-
-pub fn open_file_dialog(cx: &mut App) {
-    let receiver = cx.prompt_for_paths(PathPromptOptions {
-        files: true,
-        directories: false,
-        multiple: false,
-        prompt: Some(SharedString::from("打开 Markdown 文件")),
-    });
-    cx.spawn(async move |cx| {
-        if let Ok(Ok(Some(paths))) = receiver.await {
-            cx.update(|cx| {
-                for path in paths {
-                    open_workspace_window(OpenTarget::SingleFile(path), cx);
-                }
-            });
-        }
-    })
-    .detach();
-}
-
 fn open_target(path: PathBuf, cx: &mut App) {
     if path.is_dir() {
         open_workspace_window(OpenTarget::Vault(path), cx);
     } else {
         open_workspace_window(OpenTarget::SingleFile(path), cx);
     }
-}
-
-fn open_workspace_window(target: OpenTarget, cx: &mut App) {
-    let started = cx.global::<AppState>().started;
-    let bounds = Bounds::centered(None, size(px(1200.), px(800.)), cx);
-    cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            ..Default::default()
-        },
-        move |_window, cx| cx.new(|cx| Workspace::new(target, cx)),
-    )
-    .detach_and_log_err(cx);
-    app_state::trace_startup("window_opened", started);
 }

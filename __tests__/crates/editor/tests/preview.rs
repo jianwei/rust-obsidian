@@ -119,3 +119,71 @@ fn wiki_links_render_label_and_reveal_raw_when_cursor_inside() {
     assert_eq!(revealed.text, "见 [[笔记乙]] 和 别名 和 嵌入");
     assert!(!style_at(&revealed, inside).link);
 }
+
+#[test]
+fn headings_carry_level_and_bold_style() {
+    let source = "## 二级标题\n\n正文";
+    let document = parse(source);
+    let items = build_preview_items(source, &document);
+    let rendered = build_preview_line("## 二级标题", 0, &items, 99);
+    assert_eq!(rendered.text, "二级标题");
+    let style = style_at(&rendered, 0);
+    assert_eq!(style.heading, 2);
+    assert!(style.strong);
+}
+
+#[test]
+fn nested_inline_styles_are_merged() {
+    let style = style_at(&preview_line("***重点***", 99), 0);
+    assert!(style.strong);
+    assert!(style.emphasis);
+    assert!(!style.strikethrough);
+
+    let strikethrough = style_at(&preview_line("~~删除~~", 99), 0);
+    assert!(strikethrough.strikethrough);
+    assert!(!strikethrough.strong);
+}
+
+#[test]
+fn inline_styles_inside_quotes_lists_and_tables_are_applied() {
+    let quote = "> **重点**";
+    let quote_line = preview_line(quote, 0);
+    assert_eq!(quote_line.text, "> 重点");
+    assert!(style_at(&quote_line, 2).strong);
+
+    let list = "- ~~完成~~";
+    let list_line = preview_line(list, 0);
+    assert_eq!(list_line.text, "- 完成");
+    assert!(style_at(&list_line, 2).strikethrough);
+
+    let table = "| **标题** | `代码` |\n| --- | --- |\n| 甲 | 乙 |";
+    let document = parse(table);
+    let items = build_preview_items(table, &document);
+    let row = build_preview_line("| **标题** | `代码` |", 0, &items, 0);
+    assert_eq!(row.text, "| 标题 | 代码 |");
+    assert!(style_at(&row, 2).strong);
+    assert!(style_at(&row, 8).code);
+}
+
+#[test]
+fn cursor_at_owner_boundary_reveals_raw_markers() {
+    let source = "**b**";
+    let document = parse(source);
+    let items = build_preview_items(source, &document);
+    let raw = build_preview_line(source, 0, &items, 5);
+    assert_eq!(raw.text, "**b**");
+    assert!(!style_at(&raw, 2).strong);
+}
+
+#[test]
+fn link_and_image_only_style_visible_labels() {
+    let source = "见 [链接](https://example.com) 与 ![说明](a.png)";
+    let line = preview_line(source, 0);
+    assert_eq!(line.text, "见 链接 与 说明");
+    let link_at = char_index_of(&line.text, "链接");
+    assert!(style_at(&line, link_at).link);
+    let image_at = char_index_of(&line.text, "说明");
+    assert!(style_at(&line, image_at).link);
+    let plain_at = char_index_of(&line.text, "见");
+    assert!(!style_at(&line, plain_at).link);
+}

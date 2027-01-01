@@ -765,22 +765,14 @@ impl Workspace {
         }
     }
 
-    /// 校验平台选择对话框返回的路径：父目录必须可解析，文件名校验交给 vault。
     fn split_chosen_path(&mut self, vault: &VaultRoot, chosen: &Path) -> Option<(PathBuf, String)> {
-        let parent = chosen.parent()?;
-        let parent_actual = match vault.resolve(parent) {
-            Ok(actual) if actual.is_dir() => actual,
-            Ok(_) => {
-                self.status_message = Some("目标位置不是目录".to_owned());
-                return None;
+        match resolve_chosen_path(vault, chosen) {
+            Ok(result) => Some(result),
+            Err(message) => {
+                self.status_message = Some(message);
+                None
             }
-            Err(error) => {
-                self.status_message = Some(format!("只能在当前知识库内操作：{error}"));
-                return None;
-            }
-        };
-        let name = chosen.file_name()?.to_string_lossy().into_owned();
-        Some((parent_actual, name))
+        }
     }
 
     fn request_delete(&mut self, cx: &mut Context<Self>) {
@@ -1923,7 +1915,26 @@ fn muted_text(label: &str, palette: Palette) -> AnyElement {
         .into_any_element()
 }
 
-fn file_title(path: &Path) -> String {
+/// 校验平台选择对话框返回的路径：父目录必须可解析，文件名校验交给 vault。
+pub fn resolve_chosen_path(
+    vault: &VaultRoot,
+    chosen: &Path,
+) -> Result<(PathBuf, String), String> {
+    let parent = chosen.parent().ok_or_else(|| "缺少目标目录".to_owned())?;
+    let parent_actual = match vault.resolve(parent) {
+        Ok(actual) if actual.is_dir() => actual,
+        Ok(_) => return Err("目标位置不是目录".to_owned()),
+        Err(error) => return Err(format!("只能在当前知识库内操作：{error}")),
+    };
+    let name = chosen
+        .file_name()
+        .ok_or_else(|| "缺少目标名称".to_owned())?
+        .to_string_lossy()
+        .into_owned();
+    Ok((parent_actual, name))
+}
+
+pub fn file_title(path: &Path) -> String {
     path.file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string_lossy().into_owned())

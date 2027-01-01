@@ -314,3 +314,56 @@ fn parses_wiki_links_with_alias_heading_and_embed() {
     assert_eq!(wiki_inline.source.start_column, 3);
     assert_eq!(wiki_inline.source.end_column, 9);
 }
+
+#[test]
+fn parses_soft_and_hard_breaks() {
+    let document = parse("第一行\n第二行  \n第三行\n");
+    let Block::Paragraph { content, .. } = &document.blocks[0] else {
+        panic!("应为段落");
+    };
+    assert!(content.iter().any(|inline| inline.kind == InlineKind::SoftBreak));
+    assert!(content.iter().any(|inline| matches!(inline.kind, InlineKind::HardBreak)));
+}
+
+#[test]
+fn parses_html_blocks_and_inline_html() {
+    let document = parse("<div>\n块级 HTML\n</div>\n\n段落含 <span>行内</span>。\n");
+    let Block::HtmlBlock { literal, .. } = &document.blocks[0] else {
+        panic!("应为 HTML 块");
+    };
+    assert!(literal.contains("<div>"));
+    let Block::Paragraph { content, .. } = &document.blocks[1] else {
+        panic!("应为段落");
+    };
+    assert!(content
+        .iter()
+        .any(|inline| matches!(inline.kind, InlineKind::Html(_))));
+}
+
+#[test]
+fn parses_nested_lists_and_quotes() {
+    let document = parse("- 外层\n  - 内层\n\n> 引用里的\n>\n> - 列表\n");
+    let Block::List { items, .. } = &document.blocks[0] else {
+        panic!("应为列表");
+    };
+    assert!(matches!(items[0].blocks[1], Block::List { .. }));
+
+    let Block::Quote { blocks, callout, .. } = &document.blocks[1] else {
+        panic!("应为引用");
+    };
+    assert!(callout.is_none());
+    assert!(blocks.iter().any(|block| matches!(block, Block::List { .. })));
+}
+
+#[test]
+fn code_block_without_language_keeps_none_and_literal() {
+    let document = parse("```\n纯文本\n```\n");
+    let Block::CodeBlock {
+        language, literal, ..
+    } = &document.blocks[0]
+    else {
+        panic!("应为代码块");
+    };
+    assert!(language.is_none());
+    assert_eq!(literal, "纯文本\n");
+}

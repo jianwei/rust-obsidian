@@ -41,6 +41,18 @@ actions!(
         EditorCopy,
         EditorUndo,
         EditorRedo,
+        EditorToggleBold,
+        EditorToggleItalic,
+        EditorToggleStrikethrough,
+        EditorToggleHighlight,
+        EditorToggleInlineCode,
+        EditorToggleBlockquote,
+        EditorToggleBulletList,
+        EditorToggleNumberedList,
+        EditorToggleChecklist,
+        EditorIndent,
+        EditorOutdent,
+        EditorInsertCallout,
     ]
 );
 
@@ -53,7 +65,7 @@ pub struct LineMapping {
 }
 
 impl LineMapping {
-    fn identity(len: usize) -> Self {
+    pub fn identity(len: usize) -> Self {
         Self {
             original_to_display: (0..=len).collect(),
             display_to_original: (0..=len).collect(),
@@ -61,7 +73,7 @@ impl LineMapping {
         }
     }
 
-    fn from_preview(preview: &PreviewLine) -> Self {
+    pub fn from_preview(preview: &PreviewLine) -> Self {
         Self {
             original_to_display: preview.original_to_display.clone(),
             display_to_original: preview.display_to_original.clone(),
@@ -69,7 +81,7 @@ impl LineMapping {
         }
     }
 
-    fn display_index(&self, original: usize) -> usize {
+    pub fn display_index(&self, original: usize) -> usize {
         self.original_to_display
             .get(original)
             .copied()
@@ -77,7 +89,7 @@ impl LineMapping {
             .min(self.display_char_len)
     }
 
-    fn original_index(&self, display: usize) -> usize {
+    pub fn original_index(&self, display: usize) -> usize {
         self.display_to_original
             .get(display)
             .copied()
@@ -313,11 +325,18 @@ impl EntityInputHandler for EditorSurface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let plain_typing = range_utf16.is_none();
         let range = range_utf16
             .map(|range| self.clamp_char_range(self.char_range_from_utf16(&range)))
             .or_else(|| self.marked_range.clone())
             .unwrap_or_else(|| self.editor.selection().range());
-        let edit = self.editor.replace_text(range, new_text);
+        let edit = if plain_typing && self.marked_range.is_none() && new_text.chars().count() == 1
+        {
+            let ch = new_text.chars().next().expect("单字符");
+            self.editor.insert_char_auto_paired(ch)
+        } else {
+            self.editor.replace_text(range, new_text)
+        };
         self.marked_range = None;
         self.after_edit(window, cx, edit);
     }
@@ -394,7 +413,7 @@ impl EntityInputHandler for EditorSurface {
     }
 }
 
-fn utf16_offset_to_char(text: &str, utf16_offset: usize) -> usize {
+pub fn utf16_offset_to_char(text: &str, utf16_offset: usize) -> usize {
     let mut utf16_seen = 0;
     for (char_index, ch) in text.chars().enumerate() {
         if utf16_seen >= utf16_offset {
@@ -503,6 +522,123 @@ impl EditorSurface {
         let range = self.editor.selection().range();
         self.editor.end_typing_group();
         let edit = self.editor.replace_text(range, &normalized);
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_bold(&mut self, _: &EditorToggleBold, window: &mut Window, cx: &mut Context<Self>) {
+        let edit = self.editor.toggle_bold();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_italic(
+        &mut self,
+        _: &EditorToggleItalic,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_italic();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_strikethrough(
+        &mut self,
+        _: &EditorToggleStrikethrough,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_strikethrough();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_highlight(
+        &mut self,
+        _: &EditorToggleHighlight,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_highlight();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_inline_code(
+        &mut self,
+        _: &EditorToggleInlineCode,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_inline_code();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_blockquote(
+        &mut self,
+        _: &EditorToggleBlockquote,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_quote();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_bullet_list(
+        &mut self,
+        _: &EditorToggleBulletList,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_bullet_list();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_numbered_list(
+        &mut self,
+        _: &EditorToggleNumberedList,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_numbered_list();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn toggle_checklist(
+        &mut self,
+        _: &EditorToggleChecklist,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.toggle_task_list();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn indent(&mut self, _: &EditorIndent, window: &mut Window, cx: &mut Context<Self>) {
+        let edit = self.editor.indent_lines();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn outdent(&mut self, _: &EditorOutdent, window: &mut Window, cx: &mut Context<Self>) {
+        let edit = self.editor.outdent_lines();
+        self.marked_range = None;
+        self.after_edit(window, cx, edit);
+    }
+
+    fn insert_callout(
+        &mut self,
+        _: &EditorInsertCallout,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let edit = self.editor.insert_callout("note");
         self.marked_range = None;
         self.after_edit(window, cx, edit);
     }
@@ -788,7 +924,7 @@ impl EditorSurface {
     }
 }
 
-fn char_to_byte_index(text: &str, char_idx: usize) -> usize {
+pub fn char_to_byte_index(text: &str, char_idx: usize) -> usize {
     text.char_indices()
         .nth(char_idx)
         .map(|(byte_index, _)| byte_index)
@@ -911,6 +1047,18 @@ impl Render for EditorSurface {
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::undo))
             .on_action(cx.listener(Self::redo))
+            .on_action(cx.listener(Self::toggle_bold))
+            .on_action(cx.listener(Self::toggle_italic))
+            .on_action(cx.listener(Self::toggle_strikethrough))
+            .on_action(cx.listener(Self::toggle_highlight))
+            .on_action(cx.listener(Self::toggle_inline_code))
+            .on_action(cx.listener(Self::toggle_blockquote))
+            .on_action(cx.listener(Self::toggle_bullet_list))
+            .on_action(cx.listener(Self::toggle_numbered_list))
+            .on_action(cx.listener(Self::toggle_checklist))
+            .on_action(cx.listener(Self::indent))
+            .on_action(cx.listener(Self::outdent))
+            .on_action(cx.listener(Self::insert_callout))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))

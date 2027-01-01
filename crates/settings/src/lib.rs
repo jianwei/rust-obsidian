@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 pub const APP_DIR_NAME: &str = "rust-obsidian";
 pub const DATA_DIR_ENV: &str = "RUST_OBSIDIAN_DATA_DIR";
-const MAX_RECENT_VAULTS: usize = 10;
+pub const MAX_RECENT_VAULTS: usize = 10;
 
 #[derive(Debug)]
 pub enum SettingsError {
@@ -163,94 +163,4 @@ pub fn save<T: Serialize>(path: &Path, value: &T) -> Result<(), SettingsError> {
     fs::write(&temporary, bytes)?;
     fs::rename(&temporary, path)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn settings_live_outside_vault() {
-        let data = tempfile::tempdir().unwrap();
-        let vault = tempfile::tempdir().unwrap();
-        let dirs = AppDirs::new(data.path().join("app-data"));
-        let mut settings = GlobalSettings::default();
-        settings.remember_vault(vault.path());
-
-        save(&dirs.global_settings_path(), &settings).unwrap();
-        save(
-            &dirs.vault_state_path(vault.path()),
-            &VaultState {
-                last_opened_note: Some(PathBuf::from("笔记.md")),
-            },
-        )
-        .unwrap();
-
-        assert_eq!(fs::read_dir(vault.path()).unwrap().count(), 0);
-        let loaded: GlobalSettings = load(&dirs.global_settings_path());
-        assert_eq!(loaded, settings);
-    }
-
-    #[test]
-    fn missing_or_corrupt_settings_fall_back_to_default() {
-        let data = tempfile::tempdir().unwrap();
-        let dirs = AppDirs::new(data.path());
-        let missing: GlobalSettings = load(&dirs.global_settings_path());
-        assert_eq!(missing, GlobalSettings::default());
-
-        fs::write(dirs.global_settings_path(), "{ 不是合法 JSON").unwrap();
-        let corrupt: GlobalSettings = load(&dirs.global_settings_path());
-        assert_eq!(corrupt, GlobalSettings::default());
-    }
-
-    #[test]
-    fn remember_vault_moves_to_front_and_caps_history() {
-        let mut settings = GlobalSettings::default();
-        for index in 0..12 {
-            settings.remember_vault(Path::new(&format!("/vaults/{index}")));
-        }
-        settings.remember_vault(Path::new("/vaults/5"));
-
-        assert_eq!(settings.recent_vaults.len(), MAX_RECENT_VAULTS);
-        assert_eq!(settings.recent_vaults[0], PathBuf::from("/vaults/5"));
-        assert_eq!(
-            settings
-                .recent_vaults
-                .iter()
-                .filter(|path| path.ends_with("5"))
-                .count(),
-            1
-        );
-    }
-
-    #[test]
-    fn draft_round_trips_and_is_isolated_per_note() {
-        let data = tempfile::tempdir().unwrap();
-        let dirs = AppDirs::new(data.path());
-        let note = PathBuf::from("/vault/甲.md");
-        let draft = Draft {
-            note_path: note.clone(),
-            text: "未保存内容".to_owned(),
-            base_hash: 7,
-            base_len: 12,
-        };
-        dirs.save_draft(&draft).unwrap();
-
-        assert_eq!(dirs.load_draft(&note), Some(draft));
-        assert_eq!(dirs.load_draft(Path::new("/vault/乙.md")), None);
-
-        dirs.clear_draft(&note).unwrap();
-        assert_eq!(dirs.load_draft(&note), None);
-        dirs.clear_draft(&note).unwrap();
-    }
-
-    #[test]
-    fn vault_state_is_isolated_per_vault() {
-        let dirs = AppDirs::new(Path::new("/tmp/app-data"));
-        assert_ne!(
-            dirs.vault_state_path(Path::new("/vaults/甲")),
-            dirs.vault_state_path(Path::new("/vaults/乙"))
-        );
-        assert_eq!(vault_id(Path::new("/vaults/甲")).len(), 16);
-    }
 }

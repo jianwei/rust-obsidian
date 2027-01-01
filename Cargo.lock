@@ -1003,6 +1003,7 @@ name = "editor"
 version = "0.1.0"
 dependencies = [
  "markdown",
+ "regex",
  "ropey",
  "tempfile",
  "unicode-segmentation",
@@ -2493,6 +2494,7 @@ name = "knowledge"
 version = "0.1.0"
 dependencies = [
  "markdown",
+ "regex",
  "tempfile",
  "vault",
 ]
@@ -4087,6 +4089,7 @@ dependencies = [
  "knowledge",
  "markdown",
  "notify",
+ "serde_json",
  "settings",
  "unicode-segmentation",
  "vault",
@@ -5103,6 +5106,7 @@ dependencies = [
 name = "vault"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "tempfile",
 ]
 
@@ -5928,6 +5932,21 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "workspace-tests"
+version = "0.1.0"
+dependencies = [
+ "editor",
+ "gpui",
+ "knowledge",
+ "markdown",
+ "rust-obsidian",
+ "serde_json",
+ "settings",
+ "tempfile",
+ "vault",
+]
 
 [[package]]
 name = "writeable"

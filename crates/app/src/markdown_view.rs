@@ -173,7 +173,7 @@ fn render_block(
 }
 
 /// 段落仅由一个嵌入 WikiLink（忽略空白文本）组成时，返回该链接及其源码位置。
-fn standalone_embed(block: &Block) -> Option<(&WikiLink, SourcePos)> {
+pub fn standalone_embed(block: &Block) -> Option<(&WikiLink, SourcePos)> {
     let Block::Paragraph { content, .. } = block else {
         return None;
     };
@@ -190,7 +190,7 @@ fn standalone_embed(block: &Block) -> Option<(&WikiLink, SourcePos)> {
     }
 }
 
-fn is_image_target(target: &str) -> bool {
+pub fn is_image_target(target: &str) -> bool {
     let lower = target.trim().to_lowercase();
     lower
         .rsplit_once('.')
@@ -225,7 +225,7 @@ fn render_embed(
     }
 }
 
-fn resolve_embed_asset(location: &NoteLocation, target: &str) -> Result<PathBuf, String> {
+pub fn resolve_embed_asset(location: &NoteLocation, target: &str) -> Result<PathBuf, String> {
     let relative = target.trim().trim_start_matches('/');
     match location {
         NoteLocation::Vault {
@@ -332,7 +332,7 @@ fn embed_fallback(link: &WikiLink, reason: &str, palette: Palette) -> AnyElement
         .into_any_element()
 }
 
-fn raw_wikilink(link: &WikiLink) -> String {
+pub fn raw_wikilink(link: &WikiLink) -> String {
     let mut raw = String::from(if link.embed { "![[" } else { "[[" });
     raw.push_str(&link.target);
     if let Some(heading) = &link.heading {
@@ -534,7 +534,7 @@ fn render_list(
     list.into_any_element()
 }
 
-fn list_marker(kind: ListKind, index: usize, item: &ListItem) -> String {
+pub fn list_marker(kind: ListKind, index: usize, item: &ListItem) -> String {
     match (&item.task, kind) {
         (Some(true), _) => "☑".to_owned(),
         (Some(false), _) => "☐".to_owned(),
@@ -543,7 +543,7 @@ fn list_marker(kind: ListKind, index: usize, item: &ListItem) -> String {
     }
 }
 
-fn contains_wikilink(inlines: &[Inline]) -> bool {
+pub fn contains_wikilink(inlines: &[Inline]) -> bool {
     inlines.iter().any(|inline| match &inline.kind {
         InlineKind::WikiLink(_) => true,
         InlineKind::Emphasis(children)
@@ -898,55 +898,4 @@ fn highlight_for(style: InlineStyle, palette: Palette) -> Option<HighlightStyle>
         });
     }
     Some(highlight)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use markdown::parse;
-
-    fn wikilink_of(source: &str) -> (Block, WikiLink) {
-        let document = parse(source);
-        let block = document.blocks[0].clone();
-        let link = match &block {
-            Block::Paragraph { content, .. } => content
-                .iter()
-                .find_map(|inline| match &inline.kind {
-                    InlineKind::WikiLink(link) => Some(link.clone()),
-                    _ => None,
-                })
-                .expect("应包含 WikiLink"),
-            other => panic!("应为段落，实际为 {other:?}"),
-        };
-        (block, link)
-    }
-
-    #[test]
-    fn standalone_embed_requires_single_embed_inline() {
-        let (block, _) = wikilink_of("![[笔记乙]]\n");
-        assert!(standalone_embed(&block).is_some());
-
-        let (with_text, _) = wikilink_of("前言 ![[笔记乙]]\n");
-        assert!(standalone_embed(&with_text).is_none());
-
-        let (plain_link, _) = wikilink_of("[[笔记乙]]\n");
-        assert!(standalone_embed(&plain_link).is_none());
-    }
-
-    #[test]
-    fn raw_wikilink_keeps_alias_heading_and_embed_prefix() {
-        let (_, embed) = wikilink_of("![[目标#小节|别名]]\n");
-        assert_eq!(raw_wikilink(&embed), "![[目标#小节|别名]]");
-
-        let (_, plain) = wikilink_of("![[目标#小节]]\n");
-        assert_eq!(raw_wikilink(&plain), "![[目标#小节]]");
-    }
-
-    #[test]
-    fn image_target_detection_uses_extension() {
-        assert!(is_image_target("附图.PNG"));
-        assert!(is_image_target("附件/图 1.jpeg"));
-        assert!(!is_image_target("笔记"));
-        assert!(!is_image_target("包含点.的笔记名"));
-    }
 }
