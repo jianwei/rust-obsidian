@@ -3,7 +3,7 @@ name: Build installers
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feat/stage3-knowledge-management]
     tags: ["v*"]
     paths:
       - ".github/workflows/release.yml"
