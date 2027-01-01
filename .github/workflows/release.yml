@@ -37,7 +37,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: rust-obsidian-macos
-          path: dist/*
+          path: |
+            dist/*.dmg
+            dist/*.zip
           if-no-files-found: error
 
   windows:
@@ -70,7 +72,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: rust-obsidian-windows
-          path: dist/*
+          path: |
+            dist/*.zip
+            dist/*.exe
           if-no-files-found: error
 
   publish:
@@ -136,6 +140,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" artifacts/* \
+          set -euo pipefail
+          mapfile -t FILES < <(find artifacts -maxdepth 1 -type f | sort)
+          printf '发布附件：\n%s\n' "${FILES[@]}"
+          gh release delete "${GITHUB_REF_NAME}" --yes 2>/dev/null || true
+          gh release create "${GITHUB_REF_NAME}" "${FILES[@]}" \
             --title "rust-obsidian ${GITHUB_REF_NAME}" \
             --generate-notes
