@@ -1,0 +1,133 @@
+[package]
+name = "workspace-tests"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dev-dependencies]
+editor = { path = "../crates/editor" }
+gpui.workspace = true
+knowledge = { path = "../crates/knowledge" }
+markdown = { path = "../crates/markdown" }
+rust-obsidian = { path = "../crates/app" }
+serde_json.workspace = true
+settings = { path = "../crates/settings" }
+tempfile.workspace = true
+vault = { path = "../crates/vault" }
+
+[[test]]
+name = "markdown_parse"
+path = "crates/markdown/tests/parse.rs"
+
+[[test]]
+name = "markdown_wiki"
+path = "crates/markdown/src/wiki.rs"
+
+[[test]]
+name = "markdown_model"
+path = "crates/markdown/src/model.rs"
+
+[[test]]
+name = "markdown_callout"
+path = "crates/markdown/src/callout.rs"
+
+[[test]]
+name = "editor_editing"
+path = "crates/editor/tests/editing.rs"
+
+[[test]]
+name = "editor_preview"
+path = "crates/editor/tests/preview.rs"
+
+[[test]]
+name = "editor_sync"
+path = "crates/editor/tests/sync.rs"
+
+[[test]]
+name = "editor_buffer"
+path = "crates/editor/src/buffer.rs"
+
+[[test]]
+name = "editor_selection"
+path = "crates/editor/src/selection.rs"
+
+[[test]]
+name = "editor_find"
+path = "crates/editor/src/find.rs"
+
+[[test]]
+name = "editor_commands"
+path = "crates/editor/src/commands.rs"
+
+[[test]]
+name = "editor_lib"
+path = "crates/editor/src/lib.rs"
+
+[[test]]
+name = "editor_markdown_sync"
+path = "crates/editor/src/markdown_sync.rs"
+
+[[test]]
+name = "knowledge_integration"
+path = "crates/knowledge/tests/knowledge.rs"
+
+[[test]]
+name = "knowledge_metadata"
+path = "crates/knowledge/src/metadata.rs"
+
+[[test]]
+name = "knowledge_library"
+path = "crates/knowledge/src/library.rs"
+
+[[test]]
+name = "knowledge_search"
+path = "crates/knowledge/src/search.rs"
+[[test]]
+name = "knowledge_query"
+path = "crates/knowledge/src/query.rs"
+
+
+[[test]]
+name = "vault_boundary"
+path = "crates/vault/src/boundary.rs"
+
+[[test]]
+name = "vault_save"
+path = "crates/vault/src/save.rs"
+
+[[test]]
+name = "vault_files"
+path = "crates/vault/src/files.rs"
+
+[[test]]
+name = "vault_scan"
+path = "crates/vault/src/scan.rs"
+[[test]]
+name = "vault_obsidian_config"
+path = "crates/vault/src/obsidian.rs"
+
+[[test]]
+name = "settings_lib"
+path = "crates/settings/src/lib.rs"
+
+[[test]]
+name = "app_markdown_view"
+path = "crates/app/src/markdown_view.rs"
+
+[[test]]
+name = "app_theme"
+path = "crates/app/src/theme.rs"
+
+[[test]]
+name = "app_editor_surface"
+path = "crates/app/src/editor_surface.rs"
+
+[[test]]
+name = "app_workspace"
+path = "crates/app/src/workspace.rs"
+[[test]]
+name = "app_commands"
+path = "crates/app/src/commands.rs"
+[[test]]
+name = "app_workspace_layout"
+path = "crates/app/src/workspace_layout.rs"
