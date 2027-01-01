@@ -1,0 +1,11 @@
+[package]
+name = "knowledge"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+markdown = { path = "../markdown" }
+vault = { path = "../vault" }
+
+[dev-dependencies]
+tempfile.workspace = true
